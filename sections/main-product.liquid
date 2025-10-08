@@ -96,6 +96,7 @@
                 >
                   {{- block.settings.text -}}
                 </p>
+
               {%- when 'title' -%}
                 <div class="product__title" {{ block.shopify_attributes }}>
                   <h1>{{ product.title | escape }}</h1>
@@ -105,6 +106,110 @@
                     </h2>
                   </a>
                 </div>
+
+              {%- when 'title_and_price' -%}
+                <div class="product__title__price  no-margin flex items-end justify-between gap-1">
+                  <div class="flex flex-col gap-0.5">
+                    <div class="product__title" {{ block.shopify_attributes }}>
+                      <h1>{{ product.title | escape }}</h1>
+                      <a href="{{ product.url }}" class="product__title">
+                        <h2 class="h1">
+                          {{ product.title | escape }}
+                        </h2>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div id="price-{{ section.id }}" role="status" {{ block.shopify_attributes }}>
+                    {%- render 'price',
+                      product: product,
+                      use_variant: true,
+                      show_badges: false,
+                      price_class: 'price--large'
+                    -%}
+                  </div>
+                  {%- if product.quantity_price_breaks_configured? -%}
+                    <div class="volume-pricing-note" id="Volume-Note-{{ section.id }}">
+                      <span>{{ 'products.product.volume_pricing.note' | t }}</span>
+                    </div>
+                  {%- endif -%}
+                </div>
+
+                <div {{ block.shopify_attributes }}>
+                  {%- assign product_form_installment_id = 'product-form-installment-' | append: section.id -%}
+                  {%- form 'product', product, id: product_form_installment_id, class: 'installment caption-large' -%}
+                    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+                    {{ form | payment_terms }}
+                  {%- endform -%}
+                </div>
+
+              {%- when 'estimated_delivery' -%}
+                <div
+                  id="estimated-delivery-{{ section.id }}"
+                  {{ block.shopify_attributes }}
+                  class="estimated-delivery-block"
+                >
+                  {% assign delay_days = block.settings.delivery_delay_days | default: 7 %}
+                  {% assign seconds_in_day = 86400 %}
+                  {% assign added_seconds = delay_days | times: seconds_in_day %}
+                  {% assign now_timestamp = 'now' | date: '%s' %}
+                  {% assign delivery_timestamp = now_timestamp | plus: added_seconds %}
+                  {% assign delivery_date = delivery_timestamp | date: '%Y-%m-%d' %}
+
+                  {% assign day = delivery_date | date: '%-d' %}
+                  {% assign month_number = delivery_date | date: '%-m' %}
+
+                  {% assign months_fr = 'janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre'
+                    | split: ','
+                  %}
+                  {% assign month_index = month_number | minus: 1 %}
+                  {% assign month_name_fr = months_fr[month_index] %}
+
+                  <p class="center text-sm md:text-base">
+                    <span class="font-medium">En stock, </span> commandez
+                    <span class="hidden md:inline"> maintenant </span> et soyez
+                    <span class="font-medium"
+                      >livré le {{ day }}
+                      {{ month_name_fr }}
+                    </span>
+                  </p>
+                </div>
+
+              {%- when 'trustpilot_widget' -%}
+                <div
+                  id="trustpilot_widget-{{ section.id }}"
+                  {{ block.shopify_attributes }}
+                  class="trustpilot-widget-block"
+                >
+                  <div class="product__title-trustpilot">
+                    <a href="#testimonial-slider" class="full-unstyled-link flex justify-between items-end gap-1">
+                      <div class="product__title-trustpilot-note font-medium flex items-center gap-1">
+                        <span>{{ block.settings.tp_rating }}</span>
+
+                        {% if block.settings.tp_stars != blank %}
+                          <img
+                            src="{{ block.settings.tp_stars | image_url }}"
+                            alt="Trustpilot stars"
+                            width="auto"
+                            height="18"
+                          >
+                        {% endif %}
+
+                        <span>{{ block.settings.tp_total_reviews }}</span>
+
+                        {% if block.settings.tp_logo != blank %}
+                          <img
+                            src="{{ block.settings.tp_logo | image_url }}"
+                            alt="Trustpilot logo"
+                            width="auto"
+                            height="18"
+                          >
+                        {% endif %}
+                      </div>
+                    </a>
+                  </div>
+                </div>
+
               {%- when 'price' -%}
                 <div id="price-{{ section.id }}" role="status" {{ block.shopify_attributes }}>
                   {%- render 'price',
@@ -140,6 +245,7 @@
                     {{ form | payment_terms }}
                   {%- endform -%}
                 </div>
+
               {%- when 'inventory' -%}
                 <p
                   class="product__inventory{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.inventory_management != 'shopify' %} visibility-hidden{% endif %}"
@@ -785,6 +891,11 @@
       "limit": 1
     },
     {
+      "type": "title_and_price",
+      "name": "Title and price",
+      "limit": 1
+    },
+    {
       "type": "price",
       "name": "t:sections.main-product.blocks.price.name",
       "limit": 1
@@ -879,6 +990,10 @@
             {
               "value": "button",
               "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.options__2.label"
+            },
+            {
+              "value": "custom_variants",
+              "label": "Custom"
             }
           ],
           "default": "button",
@@ -907,6 +1022,53 @@
         }
       ]
     },
+
+    {
+      "type": "estimated_delivery",
+      "name": "Estimated delivery",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "range",
+          "id": "delivery_delay_days",
+          "min": 1,
+          "max": 10,
+          "step": 1,
+          "default": 7,
+          "label": "Estimated delivery days"
+        }
+      ]
+    },
+    {
+      "type": "trustpilot_widget",
+      "name": "Trustpilot widget",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "tp_rating",
+          "label": "Review",
+          "default": "Excellent"
+        },
+        {
+          "type": "text",
+          "id": "tp_total_reviews",
+          "label": "Total reviews",
+          "default": "17.102 avis"
+        },
+        {
+          "type": "image_picker",
+          "id": "tp_stars",
+          "label": "Trustpilot stars"
+        },
+        {
+          "type": "image_picker",
+          "id": "tp_logo",
+          "label": "Trustpilot logo"
+        }
+      ]
+    },
+
     {
       "type": "buy_buttons",
       "name": "t:sections.main-product.blocks.buy_buttons.name",
@@ -2094,6 +2256,12 @@
       "id": "enable_sticky_info",
       "default": true,
       "label": "t:sections.main-product.settings.enable_sticky_info.label"
+    },
+    {
+      "type": "text",
+      "id": "gallery_badge_text",
+      "default": "Hautement dosé",
+      "label": "Gallery badge"
     },
     {
       "type": "color_scheme",

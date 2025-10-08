@@ -181,6 +181,7 @@ if (!customElements.get('product-info')) {
             const source = html.getElementById(`${id}-${this.sectionId}`);
             const destination = this.querySelector(`#${id}-${this.dataset.section}`);
             if (source && destination) {
+
               destination.innerHTML = source.innerHTML;
               destination.classList.toggle('hidden', shouldHide(source));
             }
@@ -196,10 +197,13 @@ if (!customElements.get('product-info')) {
           this.querySelector(`#Quantity-Rules-${this.dataset.section}`)?.classList.remove('hidden');
           this.querySelector(`#Volume-Note-${this.dataset.section}`)?.classList.remove('hidden');
 
-          this.productForm?.toggleSubmitButton(
+          this.productForm?.toggleSubmitButton( 
             html.getElementById(`ProductSubmitButton-${this.sectionId}`)?.hasAttribute('disabled') ?? true,
             window.variantStrings.soldOut
           );
+          
+          // NEW CODE: Update the button price when variant changes
+          this.updateButtonPrice(variant);
 
           publish(PUB_SUB_EVENTS.variantChange, {
             data: {
@@ -210,6 +214,67 @@ if (!customElements.get('product-info')) {
           });
         };
       }
+
+     // NEW METHOD: Add this new method to the ProductInfo class
+updateButtonPrice(variant) {
+  const productForm = this.productForm;
+  if (!productForm) return;
+  
+  const submitButton = productForm.querySelector('[type="submit"]');
+  if (!submitButton) return;
+  
+  // Find the main button text span (contains "Ajouter au panier")
+  const buttonTextSpan = submitButton.querySelector('span:first-child');
+  if (!buttonTextSpan) return;
+  
+  // Check if price elements already exist
+  let separatorSpan = buttonTextSpan.querySelector('.button-separator');
+  let priceSpan = buttonTextSpan.querySelector('.button-price');
+  
+  // Check if button is disabled or variant is unavailable/sold out
+  const isButtonDisabled = submitButton.hasAttribute('disabled') || 
+                           submitButton.getAttribute('aria-disabled') === 'true';
+  const isUnavailable = !variant || !variant.available || !variant.price;
+  
+  if (isButtonDisabled || isUnavailable) {
+    // Hide price if button is disabled or variant unavailable
+    if (separatorSpan) separatorSpan.style.display = 'none';
+    if (priceSpan) priceSpan.style.display = 'none';
+    return;
+  }
+  
+  // Format the price (assuming price is in cents)
+  const price = variant.price / 100;
+  
+  // Custom formatting: remove trailing zeros after comma
+  let formattedPrice = price.toFixed(2).replace('.', ',');
+  // Remove trailing zeros: "35,00" -> "35" and "35,50" -> "35,5"
+  formattedPrice = formattedPrice.replace(/,0+$/, '').replace(/,(\d)0$/, ',$1');
+  formattedPrice += '€';
+  
+  if (!separatorSpan) {
+    // Create separator span
+    separatorSpan = document.createElement('span');
+    separatorSpan.className = 'button-separator';
+    separatorSpan.textContent = ' | ';
+    buttonTextSpan.appendChild(separatorSpan);
+  }
+  
+  if (!priceSpan) {
+    // Create price span
+    priceSpan = document.createElement('span');
+    priceSpan.className = 'button-price';
+    buttonTextSpan.appendChild(priceSpan);
+  }
+  
+  // Show and update price
+  separatorSpan.style.display = 'inline';
+  priceSpan.style.display = 'inline';
+  priceSpan.textContent = formattedPrice;
+}
+
+
+
 
       updateVariantInputs(variantId) {
         this.querySelectorAll(

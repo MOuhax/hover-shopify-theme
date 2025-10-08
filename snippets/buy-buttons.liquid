@@ -82,13 +82,36 @@
               disabled
             {% endif %}
           >
+            
             <span>
               {%- if product.selected_or_first_available_variant == null -%}
                 {{ 'products.product.unavailable' | t }}
               {%- elsif product.selected_or_first_available_variant.available == false or quantity_rule_soldout -%}
-                {{ 'products.product.sold_out' | t }}
+                {{ 'products.product.sold_out' | t }} 
               {%- else -%}
-                {{ 'products.product.add_to_cart' | t }}
+                
+                 
+
+                 <span>{{ 'products.product.add_to_cart' | t }}</span>
+                    <span>|</span> 
+      
+                  {% assign price_cents = product.selected_or_first_available_variant.price %}
+{% assign euros = price_cents | divided_by: 100 %}
+{% assign cents = price_cents | modulo: 100 %}
+{% assign cents_mod_10 = cents | modulo: 10 %}
+
+<span class="button-price">
+  {% if cents == 0 %}
+    {{ euros }}€
+  {% elsif cents_mod_10 == 0 %}
+    {{ euros }},{{ cents | divided_by: 10 }}€
+  {% else %}
+    {{ euros }},{{ cents }}€
+  {% endif %}
+</span>
+
+              
+
               {%- endif -%}
             </span>
             {%- render 'loading-spinner' -%}
