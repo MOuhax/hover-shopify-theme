@@ -79,10 +79,86 @@
       {% endif %}
       {{ input_dataset }}
     >
+
     <label for="{{ input_id }}">
       {{ value -}}
       {{ label_unavailable }}
     </label>
+
+  {%- elsif picker_type == 'custom_variants' -%}
+    {%- liquid
+      assign variant_for_value = null
+
+      for variant in product.variants
+        assign variant_matches = false
+
+        if option.position == 1 and variant.option1 == value
+          assign variant_matches = true
+        elsif option.position == 2 and variant.option2 == value
+          assign variant_matches = true
+        elsif option.position == 3 and variant.option3 == value
+          assign variant_matches = true
+        endif
+
+        if variant_matches
+          assign variant_for_value = variant
+          break
+        endif
+      endfor
+
+      assign daily_price = 0
+      assign number_of_months = variant_for_value.metafields.custom.number_of_months
+      assign offer_name = variant_for_value.metafields.custom.offer_name
+
+      if variant_for_value.price and number_of_months
+        assign total_days = number_of_months | times: 30
+        assign daily_price = variant_for_value.price | times: 1.0 | divided_by: total_days
+      endif
+
+      assign discount_percentage = 0
+      if variant_for_value.compare_at_price and variant_for_value.compare_at_price > variant_for_value.price
+        assign price_difference = variant_for_value.compare_at_price | minus: variant_for_value.price
+        assign discount_percentage = price_difference | times: 100.0 | divided_by: variant_for_value.compare_at_price | round
+      endif
+    -%}
+
+    <div class="custom-variants__item">
+      <input
+        type="radio"
+        id="{{ input_id }}"
+        name="{{ input_name | escape }}"
+        value="{{ value | escape }}"
+        form="{{ product_form_id }}"
+        {% if value.selected %}
+          checked
+        {% endif %}
+        {% if option_disabled %}
+          class="disabled"
+        {% endif %}
+        {{ input_dataset }}
+      >
+
+      <label for="{{ input_id }}">
+        {%- if offer_name != blank -%}
+          <span class="custom-variants__offer font-medium">{{ offer_name }}</span>
+        {%- endif -%}
+
+        <span class="custom-variants__name font-bold">{{ value -}}</span>
+
+        {%- if daily_price > 0 -%}
+          <span class="custom-variants__daily-price">
+            {%- if discount_percentage > 0 -%}
+              <span class="variant-discount-badge font-medium">-{{ discount_percentage }}%</span>
+            {%- endif -%}
+
+            Soit {{ daily_price | money }} / jour</span
+          >
+        {%- endif -%}
+
+        {{ label_unavailable }}
+      </label>
+    </div>
+
   {%- elsif picker_type == 'dropdown' or picker_type == 'swatch_dropdown' -%}
     <option
       id="{{ input_id }}"

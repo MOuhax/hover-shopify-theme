@@ -52,6 +52,21 @@
             picker_type: picker_type
           %}
         </fieldset>
+
+      {%- elsif picker_type == 'custom_variants' -%}
+        <fieldset class="js product-form__input product-form__input--custom">
+          <legend class="form__label visually-hidden">{{ option.name }}</legend>
+
+          <div class="custom-variants__items">
+            {% render 'product-variant-options',
+              product: product,
+              option: option,
+              block: block,
+              picker_type: picker_type
+            %}
+          </div>
+        </fieldset>
+
       {%- else -%}
         <div class="product-form__input product-form__input--dropdown">
           <label class="form__label" for="Option-{{ section.id }}-{{ forloop.index0 }}">

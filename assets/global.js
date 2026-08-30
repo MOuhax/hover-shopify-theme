@@ -725,26 +725,32 @@ class DeferredMedia extends HTMLElement {
 
 customElements.define('deferred-media', DeferredMedia);
 
+
+
+
+
 class SliderComponent extends HTMLElement {
   constructor() {
     super();
     this.slider = this.querySelector('[id^="Slider-"]');
     this.sliderItems = this.querySelectorAll('[id^="Slide-"]');
-    this.enableSliderLooping = false;
-    this.currentPageElement = this.querySelector('.slider-counter--current');
-    this.pageTotalElement = this.querySelector('.slider-counter--total');
-    this.prevButton = this.querySelector('button[name="previous"]');
-    this.nextButton = this.querySelector('button[name="next"]');
+    
+    // Scrollbar elements
+    this.scrollbarTrack = this.querySelector('.slider-scrollbar-track');
+    this.scrollbarThumb = this.querySelector('.slider-scrollbar-thumb');
 
-    if (!this.slider || !this.nextButton) return;
+    if (!this.slider) return;
 
     this.initPages();
     const resizeObserver = new ResizeObserver((entries) => this.initPages());
     resizeObserver.observe(this.slider);
 
     this.slider.addEventListener('scroll', this.update.bind(this));
-    this.prevButton.addEventListener('click', this.onButtonClick.bind(this));
-    this.nextButton.addEventListener('click', this.onButtonClick.bind(this));
+    
+    // Add scrollbar functionality
+    if (this.scrollbarTrack) {
+      this.initScrollbar();
+    }
   }
 
   initPages() {
@@ -763,68 +769,88 @@ class SliderComponent extends HTMLElement {
     this.initPages();
   }
 
-  update() {
-    // Temporarily prevents unneeded updates resulting from variant changes
-    // This should be refactored as part of https://github.com/Shopify/dawn/issues/2057
-    if (!this.slider || !this.nextButton) return;
-
-    const previousPage = this.currentPage;
-    this.currentPage = Math.round(this.slider.scrollLeft / this.sliderItemOffset) + 1;
-
-    if (this.currentPageElement && this.pageTotalElement) {
-      this.currentPageElement.textContent = this.currentPage;
-      this.pageTotalElement.textContent = this.totalPages;
-    }
-
-    if (this.currentPage != previousPage) {
-      this.dispatchEvent(
-        new CustomEvent('slideChanged', {
-          detail: {
-            currentPage: this.currentPage,
-            currentElement: this.sliderItemsToShow[this.currentPage - 1],
-          },
-        })
-      );
-    }
-
-    if (this.enableSliderLooping) return;
-
-    if (this.isSlideVisible(this.sliderItemsToShow[0]) && this.slider.scrollLeft === 0) {
-      this.prevButton.setAttribute('disabled', 'disabled');
-    } else {
-      this.prevButton.removeAttribute('disabled');
-    }
-
-    if (this.isSlideVisible(this.sliderItemsToShow[this.sliderItemsToShow.length - 1])) {
-      this.nextButton.setAttribute('disabled', 'disabled');
-    } else {
-      this.nextButton.removeAttribute('disabled');
-    }
-  }
-
-  isSlideVisible(element, offset = 0) {
-    const lastVisibleSlide = this.slider.clientWidth + this.slider.scrollLeft - offset;
-    return element.offsetLeft + element.clientWidth <= lastVisibleSlide && element.offsetLeft >= this.slider.scrollLeft;
-  }
-
-  onButtonClick(event) {
-    event.preventDefault();
-    const step = event.currentTarget.dataset.step || 1;
-    this.slideScrollPosition =
-      event.currentTarget.name === 'next'
-        ? this.slider.scrollLeft + step * this.sliderItemOffset
-        : this.slider.scrollLeft - step * this.sliderItemOffset;
-    this.setSlidePosition(this.slideScrollPosition);
-  }
-
-  setSlidePosition(position) {
-    this.slider.scrollTo({
-      left: position,
+  initScrollbar() {
+    // Click to jump
+    this.scrollbarTrack.addEventListener('click', (e) => {
+      const rect = this.scrollbarTrack.getBoundingClientRect();
+      const clickPosition = (e.clientX - rect.left) / rect.width;
+      const maxScroll = this.slider.scrollWidth - this.slider.clientWidth;
+      const targetScroll = clickPosition * maxScroll;
+      
+      this.slider.scrollTo({
+        left: targetScroll,
+        behavior: 'smooth'
+      });
     });
+    
+    // Drag functionality
+    let isDragging = false;
+    
+    const onDragStart = (e) => {
+      isDragging = true;
+      e.preventDefault();
+    };
+    
+    const onDragMove = (e) => {
+      if (!isDragging) return;
+      
+      const rect = this.scrollbarTrack.getBoundingClientRect();
+      const clickPosition = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const maxScroll = this.slider.scrollWidth - this.slider.clientWidth;
+      const targetScroll = clickPosition * maxScroll;
+      
+      this.slider.scrollLeft = targetScroll;
+    };
+    
+    const onDragEnd = () => {
+      isDragging = false;
+    };
+    
+    this.scrollbarThumb.addEventListener('mousedown', onDragStart);
+    document.addEventListener('mousemove', onDragMove);
+    document.addEventListener('mouseup', onDragEnd);
+  }
+
+  updateScrollbar() {
+    if (!this.scrollbarThumb || !this.scrollbarTrack) return;
+    
+    const scrollLeft = this.slider.scrollLeft;
+    const maxScroll = this.slider.scrollWidth - this.slider.clientWidth;
+    const progress = maxScroll > 0 ? scrollLeft / maxScroll : 0;
+    
+    // Calculate thumb width based on visible portion
+    const visibleRatio = this.slider.clientWidth / this.slider.scrollWidth;
+    const thumbWidth = Math.max(visibleRatio * 100, 10); // Minimum 10% width
+    
+    this.scrollbarThumb.style.width = thumbWidth + '%';
+    this.scrollbarThumb.style.left = (progress * (100 - thumbWidth)) + '%';
+  }
+
+  update() {
+    if (!this.slider) return;
+
+    this.currentPage = Math.round(this.slider.scrollLeft / this.sliderItemOffset) + 1;
+    
+    // Update scrollbar
+    this.updateScrollbar();
+
+    this.dispatchEvent(
+      new CustomEvent('slideChanged', {
+        detail: {
+          currentPage: this.currentPage,
+          currentElement: this.sliderItemsToShow[this.currentPage - 1],
+        },
+      })
+    );
   }
 }
 
 customElements.define('slider-component', SliderComponent);
+
+
+
+
+
 
 class SlideshowComponent extends SliderComponent {
   constructor() {
